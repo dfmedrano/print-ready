@@ -39,12 +39,19 @@ const TOTAL_INK_LIMIT = 320 // % — typical sheet-fed limit
 
 // MARK: - Units
 
+function ptPerUnit(unit) {
+  if (unit === 'cm') {
+    return PT_PER_MM * 10
+  }
+  return unit === 'mm' ? PT_PER_MM : PT_PER_INCH
+}
+
 function toPt(value, unit) {
-  return unit === 'mm' ? value * PT_PER_MM : value * PT_PER_INCH
+  return value * ptPerUnit(unit)
 }
 
 function fromPt(pt, unit) {
-  return unit === 'mm' ? pt / PT_PER_MM : pt / PT_PER_INCH
+  return pt / ptPerUnit(unit)
 }
 
 function round(value, decimals) {
@@ -2245,18 +2252,24 @@ var newPrintFrame = function () {
   )
 }
 
+// A bare number takes the unit picked here; a unit typed after it still wins.
+// Unlike the bleed field (see `readMeasure`), the numbers start bare and the
+// popup is the only unit on screen, so it can't disagree with what's shown.
 function askForCustomSize() {
-  const widthField = makeField('5 in', NSMakeRect(0, 0, 90, 22))
-  const heightField = makeField('7 in', NSMakeRect(0, 0, 90, 22))
+  const saved = prefs().customSize || { width: '5', height: '7', unit: 'in' }
+  const unitPopUp = makePopUp(['cm', 'mm', 'in'], NSMakeRect(0, 0, 70, 22), saved.unit)
+  const widthField = makeField(saved.width, NSMakeRect(0, 0, 90, 22))
+  const heightField = makeField(saved.height, NSMakeRect(0, 0, 90, 22))
 
   const form = buildForm(390, [
-    { label: 'Trim width', control: widthField, controlWidth: 90, suffix: 'in, mm, cm or pt' },
-    { label: 'Trim height', control: heightField, controlWidth: 90, suffix: 'in, mm, cm or pt' },
+    { label: 'Unit', control: unitPopUp, controlWidth: 90 },
+    { label: 'Trim width', control: widthField, controlWidth: 90 },
+    { label: 'Trim height', control: heightField, controlWidth: 90 },
   ])
 
   const clicked = runAlert(
     'Custom Trim Size',
-    'The finished size after trimming. Bleed is added outside it.',
+    'The finished size after trimming. Bleed is added outside it. A unit typed after a number, like 8.5 in, overrides the one picked.',
     form,
     ['OK', 'Cancel']
   )
@@ -2264,19 +2277,29 @@ function askForCustomSize() {
     return null
   }
 
-  const width = readMeasure(widthField, 0, 'in')
-  const height = readMeasure(heightField, 0, 'in')
+  const unit = String(unitPopUp.titleOfSelectedItem())
+  const width = readMeasure(widthField, 0, unit)
+  const height = readMeasure(heightField, 0, unit)
   if (width.pt <= 0 || height.pt <= 0) {
     UI.message('That trim size isn’t valid.')
     return null
   }
 
-  // Hand back the size in the unit that was typed, so the frame's numbers read
-  // the way it was specified.
+  savePrefs({
+    customSize: {
+      width: String(widthField.stringValue()),
+      height: String(heightField.stringValue()),
+      unit: unit,
+    },
+  })
+
+  // Hand back the size in the unit it was given in, so the frame's numbers read
+  // the way it was specified. Frames record mm or in, so cm comes back as mm.
+  const recorded = width.unit === 'cm' ? 'mm' : width.unit
   return {
-    unit: width.unit,
-    width: fromPt(width.pt, width.unit),
-    height: fromPt(height.pt, width.unit),
+    unit: recorded,
+    width: fromPt(width.pt, recorded),
+    height: fromPt(height.pt, recorded),
   }
 }
 

@@ -16,7 +16,7 @@ Requires **Sketch 2026.1 or newer**.
 
 Creates a frame at a real paper size, with bleed added *outside* the trim size, so the frame you get is what the printer receives.
 
-- 19 presets: US Letter/Legal/Tabloid, A1–A6, DL, business cards (US and EU), postcards, photo sizes, posters — plus a custom trim size.
+- 19 presets: US Letter/Legal/Tabloid, A1–A6, DL, business cards (US and EU), postcards, photo sizes, posters — plus a custom trim size in cm, mm or in.
 - Portrait or landscape, and any number of frames side by side.
 - Bleed and safe margin default to ⅛ in (3 mm and 5 mm for the metric presets).
 
