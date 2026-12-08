@@ -118,6 +118,16 @@ function defaultMargin(unit) {
   return unit === 'mm' ? 5 : 0.125
 }
 
+// The unit a preset's defaults are given in. A custom size has no unit until its
+// own dialog runs, so it takes the one the last custom size was entered in.
+function defaultsUnit(preset) {
+  if (preset.id !== 'custom') {
+    return preset.unit
+  }
+  const custom = prefs().customSize
+  return custom && custom.unit !== 'in' ? 'mm' : 'in'
+}
+
 // MARK: - Preferences
 
 function prefs() {
@@ -156,6 +166,24 @@ function makeField(value, rect) {
   field.setStringValue(String(value))
   field.setFont(NSFont.systemFontOfSize(12))
   return field
+}
+
+// Puts the default bleed and safe margin back into a dialog's fields, which
+// otherwise open with whatever was typed last. `unitForDefaults` is asked at the
+// click, so it can follow a paper size picked after the dialog opened. Small,
+// because a regular push button is 24 pt tall and a form row gives it 22.
+function makeResetButton(bleedField, marginField, unitForDefaults) {
+  const button = NSButton.alloc().initWithFrame(NSMakeRect(0, 0, 150, 20))
+  button.setTitle('Reset Bleed & Margin')
+  button.setBezelStyle(1) // NSBezelStyleRounded
+  button.setControlSize(1) // NSControlSizeSmall
+  button.setFont(NSFont.systemFontOfSize(11))
+  button.setCOSJSTargetFunction(() => {
+    const unit = unitForDefaults()
+    bleedField.setStringValue(measureLabel(defaultBleed(unit), unit))
+    marginField.setStringValue(measureLabel(defaultMargin(unit), unit))
+  })
+  return button
 }
 
 function makeCheckbox(title, rect, isChecked) {
@@ -2110,17 +2138,19 @@ var newPrintFrame = function () {
     NSMakeRect(0, 0, 130, 22),
     saved.orientation || 'Portrait'
   )
-  const startingPreset =
+  const selectedPreset = () =>
     presetForTitle(String(presetPopUp.titleOfSelectedItem())) || PRESETS[0]
+  const startingUnit = defaultsUnit(selectedPreset())
   const bleedField = makeField(
-    saved.bleed ||
-      measureLabel(defaultBleed(startingPreset.unit), startingPreset.unit),
+    saved.bleed || measureLabel(defaultBleed(startingUnit), startingUnit),
     NSMakeRect(0, 0, 90, 22)
   )
   const marginField = makeField(
-    saved.margin ||
-      measureLabel(defaultMargin(startingPreset.unit), startingPreset.unit),
+    saved.margin || measureLabel(defaultMargin(startingUnit), startingUnit),
     NSMakeRect(0, 0, 90, 22)
+  )
+  const resetButton = makeResetButton(bleedField, marginField, () =>
+    defaultsUnit(selectedPreset())
   )
   const countField = makeField(1, NSMakeRect(0, 0, 70, 22))
   const guidesCheckbox = makeCheckbox(
@@ -2134,6 +2164,7 @@ var newPrintFrame = function () {
     { label: 'Orientation', control: orientationPopUp, controlWidth: 150 },
     { label: 'Bleed', control: bleedField, controlWidth: 90, suffix: 'in, mm, cm or pt' },
     { label: 'Safe margin', control: marginField, controlWidth: 90, suffix: 'in, mm, cm or pt' },
+    { label: '', control: resetButton, controlWidth: 150 },
     { label: 'Frames', control: countField, controlWidth: 90, suffix: 'side by side' },
     { label: '', control: guidesCheckbox, controlWidth: 290 },
   ])
@@ -2333,14 +2364,18 @@ var addBleed = function () {
   }
 
   const saved = prefs()
+  // A frame made by this plugin knows its unit, so defaults follow it; any
+  // other frame gets the plugin's usual ⅛ in.
+  const frameUnit = specForFrame(frames[0]).unit
   const bleedField = makeField(
-    saved.bleed || measureLabel(defaultBleed('in'), 'in'),
+    saved.bleed || measureLabel(defaultBleed(frameUnit), frameUnit),
     NSMakeRect(0, 0, 90, 22)
   )
   const marginField = makeField(
-    saved.margin || measureLabel(defaultMargin('in'), 'in'),
+    saved.margin || measureLabel(defaultMargin(frameUnit), frameUnit),
     NSMakeRect(0, 0, 90, 22)
   )
+  const resetButton = makeResetButton(bleedField, marginField, () => frameUnit)
   const growCheckbox = makeCheckbox(
     'Grow the frame, keeping the current size as trim',
     NSMakeRect(0, 0, 320, 22),
@@ -2350,6 +2385,7 @@ var addBleed = function () {
   const form = buildForm(440, [
     { label: 'Bleed', control: bleedField, controlWidth: 90, suffix: 'in, mm, cm or pt' },
     { label: 'Safe margin', control: marginField, controlWidth: 90, suffix: 'in, mm, cm or pt' },
+    { label: '', control: resetButton, controlWidth: 150 },
     { label: '', control: growCheckbox, controlWidth: 300 },
   ])
 
