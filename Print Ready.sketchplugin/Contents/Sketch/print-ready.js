@@ -2199,8 +2199,10 @@ var newPrintFrame = function () {
   const created = []
 
   for (let index = 0; index < count; index += 1) {
+    // Built off the page and inserted last. Sketch starts a new frame at
+    // 100 × 100, so inserting it first could leave that square behind — when
+    // anything after the insert failed, or when one ⌘Z undid only the resize.
     const frame = new sketch.Group.Frame({
-      parent: page,
       name:
         count > 1
           ? `${preset.name} ${index + 1}`
@@ -2230,6 +2232,7 @@ var newPrintFrame = function () {
       addPrintGuides(frame, bleedPt, marginPt)
     }
 
+    frame.parent = page
     created.push(frame)
   }
 
